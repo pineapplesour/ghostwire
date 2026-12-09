@@ -1,6 +1,6 @@
 # Ghostwire
 
-**Same score. Different minds.** Ghostwire is a short circuits diagnosis for learners aged 13+. Instead of marking answers right or wrong, it works out *which mental model of electricity* produced them, then runs that model as a "ghost circuit" next to real physics so the learner can watch where their picture breaks.
+**Same score. Different minds.** Ghostwire is a short circuits diagnosis for learners aged 13+. Instead of only marking answers right or wrong, it works out which of 16 known mental models of electricity best explains them (or says that none fits), then runs that model as a "ghost circuit" next to real physics so the learner can watch where their picture breaks.
 
 - Live prototype: https://ghostwire-circuits.pages.dev
 - Built for ConstructEd 2026 (themes: Understand and Diagnose, Explain and Explore).
@@ -20,37 +20,41 @@ Four misconceptions from physics education research, each a switch in one solver
 |---|---|---|
 | CC | The battery is a constant-current source | McDermott & Shaffer 1992; Engelhardt & Beichner 2004 |
 | USE | Current is used up by each bulb | Osborne 1983; Shipstone 1984 |
-| EQ | Current splits evenly at every junction ("local reasoning") | Engelhardt & Beichner 2004 |
+| EQ | Current splits evenly at every junction | Engelhardt & Beichner 2004 (listed with local reasoning) |
 | SHORT | A bare wire across a bulb changes nothing | short circuits are a reported difficulty in Engelhardt & Beichner 2004 |
 
 All off = standard physics (ideal battery, identical ohmic bulbs, brightness = I²R). `src/circuit.js` solves a series-parallel tree top-down; each facet changes one rule (total current, loss per bulb, split rule, what the learner "sees").
 
 ## Evaluation (simulated learners)
 
-`node scripts/evaluate.mjs 3000 > data/results.json` (about 10 s). 3,000 virtual learners per condition, balanced over the 16 models. Exact recovery of the full model after 8 questions:
+`node scripts/evaluate.mjs 3000 > data/results.json` (about 30 s). 3,000 virtual learners per condition, balanced over the 16 models. Exact recovery of the full model after 8 questions:
 
-| Learners | Adaptive (Ghostwire) | Fixed 8-item quiz | 8 random items |
-|---|---|---|---|
-| 5% slips | 97.4% | 57.8% | 56.9% |
-| 15% slips | 90.0% [88.9, 91.0] | 48.0% | 45.8% |
-| 25% slips | 74.1% | 38.5% | 37.3% |
-| 10% slips + 20% context switching | 82.6% | 46.1% | 42.4% |
-| 10% slips, learner's "use-up" amount differs (k = 0.15 / 0.5) | 94.2% / 94.7% | 52.9% / 53.3% | 50.4% / 51.6% |
+| Learners | Adaptive (Ghostwire) | Best fixed 8 | Textbook-style quiz | 8 random items |
+|---|---|---|---|---|
+| 5% slips | 98.0% | 94.4% | 58.0% | 58.9% |
+| 15% slips | 91.1% [90.0, 92.1] | 81.2% | 48.1% | 49.3% |
+| 25% slips | 76.0% | 65.2% | 39.1% | 40.5% |
+| 10% slips + 20% context switching | 83.4% | 72.3% | 45.3% | 45.3% |
+| 10% slips, learner's "use-up" amount differs (k = 0.15 / 0.5) | 95.1% / 95.1% | 88.1% / 87.9% | 53.0% / 53.7% | 53.9% / 54.6% |
 
-Guessing the model from the 8-item quiz score alone: 21.5%. With no careless answers, the quiz separates only 10 of the 16 models, and three different single misconceptions (USE, EQ, SHORT) each score 7/8.
+- *Best fixed 8*: the most informative fixed test the same entropy criterion can build from the bank (chosen once, same for every learner). It shows how much comes from asking discriminating questions (most of the gain) and how much from adapting (about 10 more points).
+- *Textbook-style quiz*: my own selection of 8 typical items, not a published instrument. Removing its two items that every model answers alike barely helps (50.3%).
+- The app as shipped (stop after 5+ questions once 90% sure, max 8): 89.5% at 6.2 questions on average. Its fit check flags 7.1% of in-model learners and 83.7% of random responders.
+- Guessing the model from the quiz score alone: 21.5%.
+- Intervals cover simulation sampling error only.
 
-**Limits.** Simulated learners come from the same model family the diagnosis assumes, so these numbers are an upper bound for real students. No classroom data yet. The fixed quiz is my own selection of typical items, not a published instrument.
+**Limits.** Simulated learners come from the same model family the diagnosis assumes, so these numbers are an upper bound for real students. No classroom data yet.
 
 ## Run it
 
 ```sh
-npm test                       # 8 unit tests (solver vs hand-solved circuits, facets, identifiability, Bayes)
+npm test                       # unit tests (solver vs hand-solved circuits, facets, identifiability, Bayes)
 sh scripts/build.sh            # static site -> dist/
 python3 -m http.server -d dist # open http://localhost:8000
 python e2e/smoke.py http://localhost:8000 shots USE   # Playwright walk-through as a "used up" learner
 ```
 
-No dependencies, no build step, no tracking; everything runs in the browser.
+No JavaScript dependencies, no build step, no tracking. The only external request is the Pretendard web font from jsDelivr.
 
 ## AI use
 

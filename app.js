@@ -1,6 +1,6 @@
 import { FACETS, STATES, predict, parse, bulbs, options } from "./src/circuit.js";
 import { ITEMS, BOOK, byId, optionLabel } from "./src/items.js";
-import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE, likelihood } from "./src/diagnose.js";
+import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE, likelihood, fit } from "./src/diagnose.js";
 import { draw } from "./src/render.js";
 import { FACET_TEXT } from "./src/text.js";
 
@@ -73,7 +73,7 @@ function showHome() {
     const holder = h("div"); m.appendChild(holder); box.appendChild(m);
     track("home", draw(holder, HOME_C, { facets: f, animate: true, ghost: !!Object.keys(f).length }));
   }
-  if (!homeDone) { homeDone = true; loadResults().then(r => { if (!r) return; const c = r.conds.find(c => c.name === "noisy"); $("#kAdaptive").textContent = pct(c.policies.adaptive.exact8); $("#kBook").textContent = pct(c.policies.book.exact8); $("#kScore").textContent = pct(r.scoreOnly.exact); }); }
+  if (!homeDone) { homeDone = true; loadResults().then(r => { if (!r) return; const c = r.conds.find(c => c.name === "noisy"); $("#kAdaptive").textContent = pct(c.policies.adaptive.exact8); $("#kBook").textContent = pct(c.policies.book.exact8); $("#kScore").textContent = pct(r.scoreOnly.exact); $("#kBest").textContent = pct(c.policies.bestfixed.exact8); }); }
 }
 
 // ---------- diagnosis ----------
@@ -148,7 +148,12 @@ function finish() {
   const held = FACETS.filter(x => mg[x] > 0.5);
   $("#rHead").textContent = held.length ? `You seem to reason with: ${held.map(x => FACET_TEXT[x].name).join(" + ")}` : "Your answers fit standard circuit physics.";
   const score = D.hist.filter(x => x.right).length;
-  $("#rLead").textContent = `${D.hist.length} questions, ${score} answered like a physics textbook. Ghostwire is ${pct(D.post[m])} sure about this whole picture. A score alone would not show which ideas produced the misses.`;
+  $("#rLead").textContent = `${D.hist.length} questions, ${score} answered like a physics textbook. Of the 16 models Ghostwire knows, this one explains your answers best (${pct(D.post[m])} probability). A score alone would not show which ideas produced the misses.`;
+  D.fit = fit(D.post, D.hist);
+  if (!D.fit.ok) {
+    $("#rHead").textContent = "None of my 16 models explains your answers well.";
+    $("#rLead").textContent = `${D.fit.miss} of your ${D.fit.n} answers disagree even with the closest model. That can mean guessing, or an idea Ghostwire does not model yet (a teacher should talk it through with you). The closest model is shown below.`;
+  }
   const fb = $("#rFacets"); fb.innerHTML = "";
   for (const x of FACETS) {
     const c = h("div", "fc" + (mg[x] > 0.5 ? " held" : ""), `<div class="pct">${pct(mg[x])}</div><h4>${FACET_TEXT[x].name}</h4><p>${FACET_TEXT[x].belief}</p>`);
@@ -187,48 +192,54 @@ function reveal(v) {
     box.appendChild(h("div", "vs-sub", `Predicts: ${optionLabel(it, predict(it, f))}`));
   }
   const F = FACET_TEXT[D.focus || "USE"];
-  $("#cExplain").innerHTML = (D.focus ? "" : `<p><b>You got the diagnosis right.</b> On the left is a common wrong model, so you can see what other learners expect.</p>`) +
+  $("#cExplain").innerHTML = (D.focus ? "" : `<p><b>Your answers fit standard physics.</b> On the left is one of the most common wrong models, so you can see what many other learners expect.</p>`) +
     `<h4>${F.name}</h4><p><b>The idea:</b> ${F.belief}</p><p><b>What really happens:</b> ${F.reality}</p><p><b>A picture that works better:</b> ${F.bridge}</p>`;
 }
 $("#cGo").onclick = () => {
   D.focusBefore = marginals(D.post)[D.focus || "USE"];
-  const j = FACETS.indexOf(D.focus || "USE");
-  D.tItems = ITEMS.filter(it => !D.asked.has(it.id)).map(it => [it, facetGain(D.post, it, j)]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  // two unseen circuits where the diagnosed model and physics give different answers
+  const wire = it => /w/.test((it.c || "") + (it.c2 || "") + (it.to || "") + (it.from || ""));
+  D.tItems = ITEMS.filter(it => !D.asked.has(it.id) && predict(it, D.ghost) !== TABLE[it.id][0])
+    .sort((a, b) => (wire(a) && D.focus !== "SHORT") - (wire(b) && D.focus !== "SHORT")).slice(0, 2);
+  if (!D.tItems.length) { report(); return; }
   D.tk = 0; $("#transfer").hidden = false; askTransfer();
   $("#transfer").scrollIntoView({ behavior: "smooth" });
 };
 function askTransfer() {
   const it = D.tItems[D.tk]; D.tAns = null; $("#tNext").disabled = true;
   renderQuestion(it, $("#tFig"), $("#tOpts"), $("#tText"), v => { D.tAns = v; $("#tNext").disabled = false; });
-  $("#tText").textContent = `New circuit ${D.tk + 1} of 2: ${it.text}`;
+  $("#tText").textContent = `New circuit ${D.tk + 1} of ${D.tItems.length}: ${it.text}`;
 }
 $("#tNext").onclick = () => {
   const it = D.tItems[D.tk];
   D.post = update(D.post, it, D.tAns, SLIP.unsure); D.asked.add(it.id);
-  D.hist.push({ id: it.id, ans: D.tAns, right: D.tAns === TABLE[it.id][0], transfer: true });
+  D.hist.push({ id: it.id, ans: D.tAns, right: D.tAns === TABLE[it.id][0], ghost: D.tAns === predict(it, D.ghost), transfer: true });
   D.tk++;
   if (D.tk < D.tItems.length) askTransfer(); else report();
 };
 function report() {
   $("#transfer").hidden = true; $("#report").hidden = false;
-  const name = D.focus ? FACET_TEXT[D.focus].name : "standard physics";
-  const before = D.focus ? marginals(D.final)[D.focus] : null, after = D.focus ? marginals(D.post)[D.focus] : null;
-  const tr = D.hist.filter(x => x.transfer), ok = tr.filter(x => x.right).length;
-  $("#repHead").textContent = D.focus ? (after < 0.5 ? `Your answers on new circuits no longer fit "${name}".` : `"${name}" still shows up in your answers.`) : "Your physics held up on new circuits.";
+  const name = D.focus ? FACET_TEXT[D.focus].name : FACET_TEXT.USE.name;
+  const tr = D.hist.filter(x => x.transfer), ok = tr.filter(x => x.right).length, old = tr.filter(x => x.ghost).length;
+  $("#repHead").textContent = !tr.length ? "Summary" : !D.focus ? `Your physics held up on ${tr.length} new circuits.` :
+    ok === tr.length ? `On ${tr.length} new circuits you answered like physics, not like "${name}".` :
+      old === tr.length ? `"${name}" still shows up on new circuits.` : `Mixed: physics on ${ok}, "${name}" on ${old} of ${tr.length} new circuits.`;
+  const diag = D.hist.filter(x => !x.transfer && !x.conflict);
   const rows = [
-    ["Questions answered", D.hist.length],
-    ["Answered like a physics textbook", `${D.hist.filter(x => x.right).length} of ${D.hist.length}`],
-    ...(D.focus ? [[`Chance you use "${name}" after the diagnosis`, pct(before)], [`... after seeing it run and trying 2 new circuits`, pct(after)]] : []),
-    ["New circuits correct", `${ok} of ${tr.length}`],
+    ["Diagnosis questions answered like physics", `${diag.filter(x => x.right).length} of ${diag.length}`],
+    ...(D.focus ? [[`Probability of "${name}" after the diagnosis`, pct(marginals(D.final)[D.focus])]] : []),
+    [`New circuits (after watching): answered like physics`, `${ok} of ${tr.length}`],
+    [`New circuits: answered like "${name}"`, `${old} of ${tr.length}`],
   ];
   $("#repBody").innerHTML = rows.map(([a, b]) => `<div class="rep-row"><span>${a}</span><b>${b}</b></div>`).join("") +
-    `<p class="fine">This is a change in your answers within one session, not proof of lasting learning. Ideas like these often come back a week later, so a teacher should check again.</p>`;
+    `<p class="fine">The new circuits are judged on their own, so this is what you did right after watching, not proof of lasting learning. Ideas like these often come back later, so a teacher should check again a week from now.</p>`;
   $("#report").scrollIntoView({ behavior: "smooth" });
 }
 $("#copyBtn").onclick = () => {
   const mg = marginals(D.post);
   const t = [`Ghostwire summary (${new Date().toISOString().slice(0, 10)})`,
     ...FACETS.map(f => `${FACET_TEXT[f].name}: ${pct(marginals(D.final)[f])} after diagnosis, ${pct(mg[f])} at the end`),
+    D.fit && !D.fit.ok ? `Fit warning: ${D.fit.miss} of ${D.fit.n} diagnosis answers disagree with the closest model.` : `Fit: closest model disagrees with ${D.fit ? D.fit.miss : 0} answer(s).`,
     `Answers: ${D.hist.map(x => `${x.id}=${x.ans}${x.right ? "" : "*"}`).join(", ")}  (* = differs from physics)`].join("\n");
   navigator.clipboard?.writeText(t); $("#copyBtn").textContent = "Copied";
 };
@@ -270,8 +281,8 @@ function labDraw() {
 // ---------- evidence ----------
 let R = null;
 async function loadResults() { if (!R) { try { R = await (await fetch("data/results.json")).json(); } catch { R = null; } } return R; }
-const COL = { adaptive: "#3182f6", random: "#b0b8c1", book: "#fe9800" };
-const NAME = { adaptive: "Ghostwire (adaptive)", random: "Random questions", book: "Fixed textbook-style quiz" };
+const COL = { adaptive: "#3182f6", random: "#b0b8c1", book: "#fe9800", bestfixed: "#03b26c" };
+const NAME = { adaptive: "Ghostwire (adaptive)", random: "Random questions", book: "Textbook-style quiz", bestfixed: "Best fixed 8 (optimised once)" };
 function svg(w, hgt, inner) { return `<svg viewBox="0 0 ${w} ${hgt}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`; }
 async function showEvidence() {
   const r = await loadResults(); if (!r || $("#curve").dataset.done) return; $("#curve").dataset.done = 1;
@@ -283,33 +294,34 @@ async function showEvidence() {
     for (let k = 1; k <= 12; k++) s += `<text class="axl" x="${X(k)}" y="${H - b + 18}" text-anchor="middle">${k}</text>`;
     s += `<text class="axl" x="${(l + W - rr) / 2}" y="${H - 4}" text-anchor="middle">questions asked</text>`;
     s += `<line x1="${X(1)}" x2="${W - rr}" y1="${Y(1 / 16)}" y2="${Y(1 / 16)}" stroke="#d1d6db" stroke-dasharray="4 4"/><text class="axl" x="${W - rr + 6}" y="${Y(1 / 16) + 4}">chance (1 in 16)</text>`;
-    for (const p of ["random", "adaptive", "book"]) {
+    for (const p of ["random", "adaptive", "book", "bestfixed"]) {
       const a = c.policies[p].exact;
       s += `<polyline fill="none" stroke="${COL[p]}" stroke-width="3" points="${a.map((v, k) => `${X(k + 1)},${Y(v)}`).join(" ")}"/>`;
       a.forEach((v, k) => { s += `<circle cx="${X(k + 1)}" cy="${Y(v)}" r="3.2" fill="${COL[p]}"/>`; });
-      s += `<text class="cl" x="${X(a.length) + 8}" y="${Y(a[a.length - 1]) + (p === "book" ? 14 : 4)}" fill="${COL[p]}">${NAME[p].split(" (")[0]} ${pct(a[a.length - 1])}</text>`;
+      s += `<text class="cl" x="${X(a.length) + 8}" y="${Y(a[a.length - 1]) + (p === "book" ? 16 : p === "bestfixed" ? -6 : 4)}" fill="${COL[p]}">${NAME[p].split(" (")[0]} ${pct(a[a.length - 1])}</text>`;
     }
     $("#curve").innerHTML = svg(W, H, s);
   }
   { // bars
-    const W = 760, rowH = 46, l = 200, rr = 40, H = r.conds.length * rowH * 1 + 40, X = v => l + v * (W - l - rr);
+    const W = 760, rowH = 58, l = 200, rr = 40, H = r.conds.length * rowH * 1 + 40, X = v => l + v * (W - l - rr);
     let s = "";
     for (let v = 0; v <= 1.001; v += 0.25) s += `<line class="ax" x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H - 26}"/><text class="axl" x="${X(v)}" y="${H - 8}" text-anchor="middle">${v * 100}%</text>`;
     r.conds.forEach((cd, i) => {
       const y0 = i * rowH + 6;
       s += `<text class="axl" x="${l - 10}" y="${y0 + 20}" text-anchor="end" style="font-weight:600;fill:#333d4b">${cd.name}</text>`;
-      ["adaptive", "book", "random"].forEach((p, j) => {
+      ["adaptive", "bestfixed", "book", "random"].forEach((p, j) => {
         const P = cd.policies[p], y = y0 + j * 12;
         s += `<rect x="${l}" y="${y}" width="${X(P.exact8) - l}" height="10" rx="3" fill="${COL[p]}"/>`;
         s += `<line x1="${X(P.exact8CI[0])}" x2="${X(P.exact8CI[1])}" y1="${y + 5}" y2="${y + 5}" stroke="#191f28" stroke-width="1.2"/>`;
         if (p === "adaptive") s += `<text class="axl" x="${X(P.exact8) + 6}" y="${y + 9}" style="font-weight:700;fill:#3182f6">${pct(P.exact8)}</text>`;
       });
     });
-    $("#bars").innerHTML = svg(W, H, s) + `<p class="fine">${["adaptive", "book", "random"].map(p => `<span style="color:${COL[p]};font-weight:700">■</span> ${NAME[p]}`).join(" &nbsp; ")}</p>`;
+    $("#bars").innerHTML = svg(W, H, s) + `<p class="fine">${["adaptive", "bestfixed", "book", "random"].map(p => `<span style="color:${COL[p]};font-weight:700">■</span> ${NAME[p]}`).join(" &nbsp; ")}</p>`;
   }
   $("#calib").innerHTML = c.policies.adaptive.calibration8.filter(x => x.n > 30).map(x => `<div class="kv"><span>Ghostwire says ${x.bin} sure (${x.n} learners)</span><b>right ${pct(x.acc)}</b></div>`).join("");
   $("#scoreOnly").innerHTML = r.scoreOnly.byScore.sort((a, b) => b.score - a.score).map(x => `<div class="kv"><span>Score ${x.score}/8 · ${x.learners} learners</span><b>${x.modelsPresent} different models</b></div>`).join("") +
     `<div class="kv"><span>Best guess of the model from the score</span><b>right ${pct(r.scoreOnly.exact)}</b></div>`;
+  $("#appSim").innerHTML = r.app.map(x => `<div class="kv"><span>${x.learners}</span><b>${x.exact == null ? "" : `right ${pct(x.exact)} · `}${x.meanQuestions} questions · flagged "no model fits" ${pct(x.flaggedNoFit)}</b></div>`).join("");
   $("#method").innerHTML = METHOD(r);
 }
 const METHOD = r => `
@@ -319,17 +331,19 @@ const METHOD = r => `
 <li><b>Every model is runnable.</b> One solver walks the circuit tree and switches each idea on or off. With all ideas off it is ordinary circuit analysis (ideal battery, identical bulbs, brightness = I²R). The same solver draws the "ghost" circuits.</li>
 <li><b>Diagnosis.</b> A Bayesian posterior over the 16 models. An answer that matches a model's prediction has likelihood 1 - slip; any other answer shares the slip. Slip is 6%, 15% or 35% depending on whether the learner says Sure, Not sure or Guessing.</li>
 <li><b>Choosing questions.</b> From a bank of ${r.items} circuits, the next question is the one with the largest expected information gain about the model. ${r.nonDiscriminating.length} of the ${r.items} questions get the same answer from all 16 models and are never picked.</li>
+<li><b>Fit check.</b> If at least max(2, 30%) of the answers disagree with the closest model, Ghostwire says no model fits instead of forcing a label. In simulation this flags about 7% of in-model learners with 15% slips and about 83% of random responders.</li>
 <li><b>After diagnosis.</b> The learner predicts a new circuit where their model and physics disagree, then watches both run side by side, then tries two new circuits chosen to test the same idea.</li>
 </ul>
 <h3>What the numbers do and do not show</h3>
 <ul>
 <li>The simulated learners are built from the same 16 models the diagnosis assumes. That makes these results an upper bound for real students, whose ideas are messier. The "inconsistent" and "use-up" rows are partial checks of that gap.</li>
-<li>The fixed quiz is my own choice of 8 typical textbook-style items, not a published instrument. It separates only ${r.distinct.book} of the 16 models even with no careless answers.</li>
+<li>The textbook-style quiz is my own choice of 8 typical items, not a published instrument; it separates only ${r.distinct.book} of the 16 models even with no careless answers. Two of its items get the same answer from every model, so I also report a stronger version without them (still ${r.distinct.book2} of 16) and the best fixed 8-question test the same information criterion can build (all ${r.distinct.bestFixed} of 16). Most of the gain over the textbook quiz comes from asking discriminating questions; adapting to each learner adds the rest.</li>
+<li>The 95% intervals cover only simulation sampling error, not the gap between these models and real students.</li>
 <li>No real learners have used Ghostwire yet. The predict-and-watch step is based on the conceptual-change idea of making a learner's own prediction fail visibly; I have not measured whether it works here.</li>
 </ul>
 <h3>Next: testing with real students</h3>
 <ul>
-<li>Check the 16 models against real answer patterns: give the bank to a class and measure how many students' answers fit some model (a fit statistic is the first thing to add).</li>
+<li>Check the 16 models against real answer patterns: give the bank to a class and measure how many students pass the fit check. If many do not, the model set is missing ideas (sequential reasoning is the first candidate).</li>
 <li>Compare with a published circuits test such as DIRECT (Engelhardt &amp; Beichner, 2004) on the same students.</li>
 <li>Pre/post and one-week delayed tests, with and without the predict-and-watch step, to see whether the change lasts.</li>
 </ul>`;

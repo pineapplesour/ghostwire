@@ -2,8 +2,9 @@
 // Each simulated learner holds one of the 16 models and answers with noise. We measure how often the
 // diagnosis recovers the model, for three ways of choosing 8 questions, under several kinds of noise.
 import { STATES, FACETS, predict, options, stateName, CONSUME } from "../src/circuit.js";
-import { ITEMS, BOOK, byId } from "../src/items.js";
-import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE } from "../src/diagnose.js";
+import { ITEMS, BOOK, BOOK2, byId } from "../src/items.js";
+import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE, fit, bestFixed } from "../src/diagnose.js";
+const BEST = bestFixed(8);
 
 const N = +(process.argv[2] || 3000);
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -30,6 +31,8 @@ function run(policy, learner, R, steps) {
     let it;
     if (policy === "adaptive") it = nextItem(post, asked).item;
     else if (policy === "book") it = byId[BOOK[t % BOOK.length]];
+    else if (policy === "book2") it = byId[BOOK2[t % BOOK2.length]];
+    else if (policy === "bestfixed") it = byId[BEST[t % BEST.length]];
     else { const left = ITEMS.filter(i => !asked.has(i.id)); it = left[Math.floor(R() * left.length)]; }
     asked.add(it.id);
     post = update(post, it, learner(it), SLIP.unsure);
@@ -46,15 +49,15 @@ const CONDS = [
   { name: "weak use-up (k=0.15)", slip: 0.10, q: 0, k: 0.15 },
   { name: "strong use-up (k=0.5)", slip: 0.10, q: 0, k: 0.5 },
 ];
-const POLICIES = ["adaptive", "random", "book"];
+const POLICIES = ["adaptive", "bestfixed", "book2", "book", "random"];
 const STEPS = 12;
-const out = { N, consume: CONSUME, slipAssumed: SLIP.unsure, items: ITEMS.length, book: BOOK, conds: [] };
+const out = { N, consume: CONSUME, slipAssumed: SLIP.unsure, items: ITEMS.length, book: BOOK, book2: BOOK2, bestFixed: BEST, conds: [] };
 
 for (const [ci, cond] of CONDS.entries()) {
   const res = { ...cond, policies: {} };
   for (const pol of POLICIES) {
     const R = rng(1000 + ci * 10 + POLICIES.indexOf(pol));
-    const steps = pol === "book" ? 8 : STEPS;
+    const steps = ["book", "book2", "bestfixed"].includes(pol) ? 8 : STEPS;
     const exact = Array(steps).fill(0), facet = Array(steps).fill(0);
     let conf8 = 0; const perState = Array(16).fill(0).map(() => [0, 0]);
     const calib = Array(10).fill(0).map(() => [0, 0]);
@@ -82,6 +85,28 @@ for (const [ci, cond] of CONDS.entries()) {
   out.conds.push(res);
 }
 
+// The app as shipped: adaptive, stop after 5+ questions once 90% sure, at most 8; then the fit check.
+// Also random responders (answer uniformly at random) to see how often the fit check catches them.
+{
+  const app = [];
+  for (const [ci, cond] of [[1, CONDS[1]], [3, CONDS[3]], [-1, { name: "random responders" }]]) {
+    const R = rng(500 + ci); let hit = 0, qs = 0, flagged = 0;
+    for (let n = 0; n < N; n++) {
+      const s = n % 16, L = ci < 0 ? (it => { const o = options(it); return o[Math.floor(R() * o.length)]; }) : makeLearner(s, R, cond);
+      let post = uniform(); const asked = new Set(), hist = [];
+      while (true) {
+        const it = nextItem(post, asked).item; asked.add(it.id);
+        const a = L(it); hist.push({ id: it.id, ans: a }); post = update(post, it, a, SLIP.unsure);
+        if (hist.length >= 8 || (hist.length >= 5 && post[mapState(post)] >= 0.9)) break;
+      }
+      qs += hist.length; if (mapState(post) === s) hit++; if (!fit(post, hist).ok) flagged++;
+    }
+    app.push({ learners: cond.name, exact: ci < 0 ? null : +(hit / N).toFixed(4), meanQuestions: +(qs / N).toFixed(2), flaggedNoFit: +(flagged / N).toFixed(4) });
+    process.stderr.write(`app policy, ${cond.name}: exact ${(hit / N * 100).toFixed(1)}%, ${(qs / N).toFixed(2)} questions, flagged ${(flagged / N * 100).toFixed(1)}%\n`);
+  }
+  out.app = app;
+}
+
 // Score-only baseline: how well can the model be guessed from the 8-item quiz score alone?
 {
   const R = rng(77), cond = CONDS[1], counts = {};
@@ -106,6 +131,6 @@ out.audit = STATES.map((f, k) => ({
   bankScore: ITEMS.filter(i => TABLE[i.id][k] === TABLE[i.id][0]).length,
 }));
 const sig = ids => k => ids.map(id => TABLE[id][k]).join();
-out.distinct = { book: new Set(STATES.map((_, k) => sig(BOOK)(k))).size, bank: new Set(STATES.map((_, k) => sig(ITEMS.map(i => i.id))(k))).size };
+out.distinct = { book: new Set(STATES.map((_, k) => sig(BOOK)(k))).size, book2: new Set(STATES.map((_, k) => sig(BOOK2)(k))).size, bestFixed: new Set(STATES.map((_, k) => sig(BEST)(k))).size, bank: new Set(STATES.map((_, k) => sig(ITEMS.map(i => i.id))(k))).size };
 out.nonDiscriminating = ITEMS.filter(i => new Set(TABLE[i.id]).size === 1).map(i => i.id);
 console.log(JSON.stringify(out));

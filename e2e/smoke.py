@@ -25,13 +25,13 @@ with sync_playwright() as p:
         n = 0
         while pg.is_visible("#qView"):
             answer(pg, "q"); n += 1
-            if n == 2: pg.screenshot(path=f"{OUT}/{name}-2-question.png", full_page=True)
+            if n == 2: pg.wait_for_timeout(400); pg.evaluate("window.scrollTo(0,0)"); pg.screenshot(path=f"{OUT}/{name}-2-question.png", full_page=(name == "desktop"))
             pg.click("#qNext"); pg.wait_for_timeout(150)
-        pg.screenshot(path=f"{OUT}/{name}-3-result.png", full_page=True)
+        pg.evaluate("window.scrollTo(0,0)"); pg.wait_for_timeout(300); pg.screenshot(path=f"{OUT}/{name}-3-result.png", full_page=(name == "desktop"))
         answer(pg, "c"); pg.wait_for_timeout(1500)
         pg.locator("#cReveal").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/{name}-4-ghost.png", full_page=False)
         pg.click("#cGo")
-        for k in range(2):
+        while pg.is_visible("#transfer"):
             pg.wait_for_timeout(300); answer(pg, "t"); pg.click("#tNext")
         pg.wait_for_selector("#report:not([hidden])"); pg.wait_for_timeout(600)
         pg.locator("#report").scroll_into_view_if_needed(); pg.screenshot(path=f"{OUT}/{name}-5-report.png")

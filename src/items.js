@@ -38,9 +38,19 @@ export const ITEMS = [
   { id: "shPar", type: "chg", from: "s(p(A,B),C)", to: "s(p(A,B),p(C,w))", x: "A", text: "A bare wire is connected across bulb C. What happens to A?" },
   { id: "addFront", type: "chg", from: "s(A,p(B,C))", to: "s(D,A,p(B,C))", x: "B", text: "Bulb D is added in a row before A. What happens to B?" },
   { id: "branch3", type: "chg", from: "s(A,p(B,C))", to: "s(A,p(B,C,D))", x: "B", text: "A third bulb D is added side by side with B and C. What happens to B?" },
+  // more items that separate "used up" and "even split" from physics
+  { id: "s2p", type: "cmp", c: "s(A,p(B,C),D)", x: "A", y: "D", text: "A, then B and C side by side, then D. Compare A and D." },
+  { id: "pss", type: "cmp", c: "p(s(A,B),s(C,D))", x: "A", y: "D", text: "Two branches, each with two bulbs in a row (A, B and C, D). Compare A and D." },
+  { id: "s3ab", type: "cmp", c: "s(A,B,C)", x: "A", y: "B", text: "Three bulbs in a row. Compare the first (A) and the second (B)." },
+  { id: "x2nd", type: "cmp2", c: "s(A,B)", c2: "s(C,D)", x: "B", y: "C", text: "Two identical circuits, each with two bulbs in a row. Compare B (second in circuit 1) and C (first in circuit 2)." },
+  { id: "p13", type: "cmp", c: "p(A,s(B,C,D))", x: "A", y: "B", text: "One branch has bulb A. The other has B, C and D in a row. Compare A and B." },
+  { id: "grow", type: "chg", from: "s(A,p(B,C))", to: "s(A,p(B,s(C,D)))", x: "B", text: "Bulb D is added in a row with C (B's branch is unchanged). What happens to B?" },
 ];
 
 export const BOOK = ITEMS.filter(i => i.book).map(i => i.id);
+// A stronger textbook-style quiz: the same 8 minus the two questions every model answers alike (p2, sp),
+// replaced by two typical items that do discriminate (s3, x1p2).
+export const BOOK2 = BOOK.filter(id => id !== "p2" && id !== "sp").concat(["s3", "x1p2"]);
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
 export function optionLabel(item, opt) {

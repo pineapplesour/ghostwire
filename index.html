@@ -30,19 +30,19 @@
     <div class="hero">
       <p class="eyebrow">Circuits · ages 13+ · 5 minutes</p>
       <h1>Same score.<br><span class="blue">Different minds.</span></h1>
-      <p class="lead">Three students each score 7 out of 8 on the same circuits quiz. Their grades are identical. The circuits in their heads are not. Ghostwire finds which picture a learner is reasoning with, then runs that picture next to real physics so they can see where it breaks.</p>
+      <p class="lead">Three students each score 7 out of 8 on the same circuits quiz. Their grades are identical. The circuits in their heads are not. Ghostwire works out which of 16 known pictures best explains a learner's answers, then runs that picture next to real physics so they can see where it breaks.</p>
       <div class="cta-row"><button class="btn primary" data-go="diagnose" id="startBtn">Find the circuit in my head</button><button class="btn soft" data-go="lab">Open the mind lab</button></div>
     </div>
     <div class="card">
-      <div class="card-h"><h2>One circuit, four minds</h2><p class="sub">Each panel runs the same circuit. Moving dots are current, glow is brightness. Only the first one is real physics; the other three are students who all scored 7/8.</p></div>
+      <div class="card-h"><h2>One circuit, four minds</h2><p class="sub">Each panel runs the same circuit. More dots means more current, glow is brightness. Only the first one is real physics; the other three are models of documented misconceptions that each score 7/8 on the quiz.</p></div>
       <div class="minds" id="homeMinds"></div>
     </div>
     <div class="grid3">
       <div class="tile"><div class="big" id="kAdaptive">-</div><div class="tl">of simulated learners correctly diagnosed after 8 adaptive questions</div></div>
-      <div class="tile"><div class="big grey" id="kBook">-</div><div class="tl">with the same number of questions from a fixed textbook-style quiz</div></div>
+      <div class="tile"><div class="big grey" id="kBook">-</div><div class="tl">with the same number of questions from a typical textbook-style quiz</div></div>
       <div class="tile"><div class="big grey" id="kScore">-</div><div class="tl">if you only look at the quiz score</div></div>
     </div>
-    <p class="fine">Simulated learners with 15% careless answers, 16 possible models, 3,000 learners per method. Details and limits on the <a href="#evidence" data-go="evidence">Evidence</a> page.</p>
+    <p class="fine">Simulated learners, not real students: each holds one of 16 models and makes careless slips on 15% of answers, 3,000 learners per method. The best fixed 8-question test I could build reaches <span id="kBest">-</span>. Details and limits on the <a href="#evidence" data-go="evidence">Evidence</a> page.</p>
   </div>
 </section>
 
@@ -146,6 +146,7 @@
       <div class="card"><div class="card-h"><h3>Is the confidence honest?</h3><p class="sub">Adaptive, 8 questions, 15% slips. When Ghostwire says it is X% sure, how often is it right?</p></div><div id="calib"></div></div>
       <div class="card"><div class="card-h"><h3>What a score can and cannot say</h3><p class="sub">Guessing the model from the 8-question quiz score alone (best possible guess per score).</p></div><div id="scoreOnly"></div></div>
     </div>
+    <div class="card"><div class="card-h"><h3>The app as shipped</h3><p class="sub">Stops after 5 questions once 90% sure (at most 8), then runs the fit check. Random responders answer every question at random.</p></div><div id="appSim"></div></div>
     <div class="card prose" id="method"></div>
   </div>
 </section>

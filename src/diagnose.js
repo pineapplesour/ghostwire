@@ -66,3 +66,33 @@ export function splits(item) {
   TABLE[item.id].forEach((a, k) => { (groups[a] ||= []).push(k); });
   return groups;
 }
+
+// Model-fit check: how many answers disagree with the best model's predictions?
+// Flag "none of my models fit" when that is at least max(2, 30% of answers).
+// Thresholds are checked in scripts/evaluate.mjs (false alarms on in-model learners, hits on random responders).
+export function fit(post, hist) {
+  const m = mapState(post);
+  const miss = hist.filter(h => TABLE[h.id][m] !== h.ans).length;
+  const limit = Math.max(2, Math.ceil(0.3 * hist.length));
+  return { model: m, miss, n: hist.length, ok: miss < limit };
+}
+
+// A fixed (non-adaptive) 8-question test chosen to be as informative as possible for a
+// uniform population: greedy maximisation of the entropy of the noisy answer pattern.
+export function bestFixed(n = 8, slip = SLIP.unsure, bank = ITEMS) {
+  const chosen = [];
+  let groups = [{ w: STATES.map(() => 1 / STATES.length) }]; // weight vectors per answer pattern
+  const H = ws => -ws.reduce((a, w) => { const z = w.reduce((x, y) => x + y, 0); return a + (z > 0 ? z * Math.log2(z) : 0); }, 0);
+  for (let t = 0; t < n; t++) {
+    let best = null, bestH = -1, bestG = null;
+    for (const it of bank) {
+      if (chosen.includes(it.id)) continue;
+      const next = [];
+      for (const g of groups) for (const a of options(it)) { const L = likelihood(it, a, slip); next.push({ w: g.w.map((p, k) => p * L[k]) }); }
+      const h = H(next.map(g => g.w));
+      if (h > bestH + 1e-12) { best = it; bestH = h; bestG = next; }
+    }
+    chosen.push(best.id); groups = bestG;
+  }
+  return chosen;
+}
