@@ -5,7 +5,7 @@
 //                       p(x, y, ...) parallel branches
 // A circuit is one ideal battery driving one body tree.
 //
-// A learner's model is four yes/no "facets" (each one a documented misconception):
+// A learner's model is five yes/no "facets" (each one a documented misconception):
 //   CC    battery is a constant-current source (instead of a fixed voltage)
 //   USE   current is used up by each bulb it passes (instead of conserved)
 //   EQ    current splits equally at a junction (instead of by branch resistance)
