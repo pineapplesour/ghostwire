@@ -39,10 +39,11 @@ All off = standard physics (ideal battery, identical ohmic bulbs, brightness = I
 | 10% slips + 20% context switching | 81.7% | 69.8% | 44.2% | 39.6% |
 | 10% slips, learner's "use-up" amount differs (k = 0.15 / 0.5) | 92.1% / 93.1% | 84.5% / 84.2% | 51.2% / 51.7% | 45.5% / 46.0% |
 | 15% slips, always says "Sure" / 5% slips, always says "Guessing" | 86.8% / 97.6% | 74.8% / 91.7% | 44.9% / 56.5% | 40.1% / 48.9% |
+| 15% slips, skewed class (30% physics, 50% one idea, 15% two, 5% more) | 86.8% | 78.9% | 63.4% | 62.4% |
 
 - *Best fixed 8*: the most informative fixed test the same entropy criterion can build from the bank (chosen once, same for every learner). Most of the gain comes from asking discriminating questions; adapting adds about 12 points.
 - *Textbook-style quiz*: my own selection of 8 typical items, not a published instrument; it separates 14 of the 24 classes even without noise. Removing its two items that every model answers alike barely helps (48.6%).
-- The app as shipped (stop after 5+ questions once 90% sure, max 8): 85.9% at 6.7 questions on average. Its fit check flags 6.4% of in-model learners and 85.3% of random responders.
+- The app as shipped (stop after 5+ questions once 90% sure, max 8): 85.9% at 6.7 questions on average. Its fit check flags 6.4% of in-model learners and 85.3% of random responders, 84.4% of consistent learners with an unrelated answer key, but only 16.2% of in-model learners who answer a quarter of the circuits by an unmodelled idea.
 - Guessing the model from the quiz score alone: 17.1%.
 - Intervals cover simulation sampling error only.
 

@@ -53,7 +53,13 @@ const CONDS = [
   { name: "strong use-up (k=0.5)", slip: 0.10, q: 0, k: 0.5 },
   { name: "says Sure, slips 15%", slip: 0.15, q: 0, k: CONSUME, assume: SLIP.sure },
   { name: "says Guessing, slips 5%", slip: 0.05, q: 0, k: CONSUME, assume: SLIP.guess },
+  { name: "skewed class, slips 15%", slip: 0.15, q: 0, k: CONSUME, skew: true },
 ];
+
+// A skewed population (closer to a real class than a balanced one): 30% physics, 50% one idea
+// (10% each), 15% two ideas, 5% three or more. Ghostwire still starts from a uniform prior.
+const POP = STATES.map((_, k) => { const b = FACETS.filter((_, j) => (k >> j) & 1).length; return b === 0 ? 0.30 : b === 1 ? 0.10 : b === 2 ? 0.15 / 10 : 0.05 / 16; });
+function draw(R) { let u = R(), k = 0; for (; k < NS - 1; k++) { u -= POP[k]; if (u < 0) break; } return k; }
 const POLICIES = ["adaptive", "bestfixed", "book2", "book", "random"];
 const STEPS = 12;
 const out = { N, consume: CONSUME, slipAssumed: SLIP.unsure, items: ITEMS.length, book: BOOK, book2: BOOK2, bestFixed: BEST, conds: [] };
@@ -67,7 +73,7 @@ for (const [ci, cond] of CONDS.entries()) {
     let conf8 = 0; const perState = Array(NS).fill(0).map(() => [0, 0]);
     const calib = Array(10).fill(0).map(() => [0, 0]);
     for (let n = 0; n < N; n++) {
-      const s = n % NS; // balanced over the 32 models
+      const s = cond.skew ? draw(R) : n % NS; // balanced over the 32 models, or the skewed class
       const tr = run(pol, makeLearner(s, R, cond), R, steps, cond.assume ?? SLIP.unsure);
       tr.forEach((post, t) => {
         if (mapClass(post).cls === CLASS[s]) exact[t]++;
@@ -94,10 +100,18 @@ for (const [ci, cond] of CONDS.entries()) {
 // Also random responders (answer uniformly at random) to see how often the fit check catches them.
 {
   const app = [];
-  for (const [ci, cond] of [[1, CONDS[1]], [3, CONDS[3]], [-1, { name: "random responders" }]]) {
+  // "systematic, unmodelled": each learner has their own fixed answer key (consistent, 5% slips) that is
+  // not built from the five ideas, a stand-in for a systematic misconception outside the model set.
+  const UNMOD = -2;
+  for (const [ci, cond] of [[1, CONDS[1]], [3, CONDS[3]], [-1, { name: "random responders" }], [UNMOD, { name: "systematic, unmodelled" }], [UNMOD - 1, { name: "one of the 32 + an unmodelled idea on 25% of circuits" }]]) {
     const R = rng(500 + ci); let hit = 0, qs = 0, flagged = 0;
     for (let n = 0; n < N; n++) {
-      const s = n % NS, L = ci < 0 ? (it => { const o = options(it); return o[Math.floor(R() * o.length)]; }) : makeLearner(s, R, cond);
+      const s = n % NS;
+      let L;
+      if (ci === -1) L = it => { const o = options(it); return o[Math.floor(R() * o.length)]; };
+      else if (ci === UNMOD) { const key = {}; L = it => { const o = options(it); const a = key[it.id] ??= o[Math.floor(R() * o.length)]; if (R() < 0.05) { const r = o.filter(x => x !== a); return r[Math.floor(R() * r.length)]; } return a; }; }
+      else if (ci === UNMOD - 1) { const base = makeLearner(s, R, CONDS[0]), key = {}; L = it => { if (!(it.id in key)) { const o = options(it); key[it.id] = R() < 0.25 ? o[Math.floor(R() * o.length)] : null; } return key[it.id] ?? base(it); }; }
+      else L = makeLearner(s, R, cond);
       let post = uniform(); const asked = new Set(), hist = [];
       while (true) {
         const it = nextItem(post, asked).item; asked.add(it.id);
@@ -106,7 +120,7 @@ for (const [ci, cond] of CONDS.entries()) {
       }
       qs += hist.length; if (mapClass(post).cls === CLASS[s]) hit++; if (!fit(post, hist).ok) flagged++;
     }
-    app.push({ learners: cond.name, exact: ci < 0 ? null : +(hit / N).toFixed(4), meanQuestions: +(qs / N).toFixed(2), flaggedNoFit: +(flagged / N).toFixed(4) });
+    app.push({ learners: cond.name, exact: ci < 0 && ci !== UNMOD - 1 ? null : +(hit / N).toFixed(4), meanQuestions: +(qs / N).toFixed(2), flaggedNoFit: +(flagged / N).toFixed(4) });
     process.stderr.write(`app policy, ${cond.name}: exact ${(hit / N * 100).toFixed(1)}%, ${(qs / N).toFixed(2)} questions, flagged ${(flagged / N * 100).toFixed(1)}%\n`);
   }
   out.app = app;
