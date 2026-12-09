@@ -1,15 +1,16 @@
 # Ghostwire
 
-**Same score. Different minds.** Ghostwire is a short circuits diagnosis for learners aged 13+. Instead of only marking answers right or wrong, it works out which of 16 known mental models of electricity best explains them (or says that none fits), then runs that model as a "ghost circuit" next to real physics so the learner can watch where their picture breaks.
+**Same score. Different minds.** Ghostwire is a short circuits diagnosis for learners aged 13+. Instead of only marking answers right or wrong, it works out which combination of four documented misconceptions about electricity best explains them (or says that none fits), then runs that model as a "ghost circuit" next to real physics so the learner can watch where their picture breaks.
 
 - Live prototype: https://ghostwire-circuits.pages.dev
+- Demo video (2:42, text-to-speech narration): https://youtu.be/O35ZCHVBeqE
 - Built for ConstructEd 2026 (themes: Understand and Diagnose, Explain and Explore).
 
 ## What it does
 
 1. **Diagnose (5 to 8 questions).** Each question is a bulb-brightness prediction. After every answer Ghostwire updates a Bayesian posterior over 16 possible mental models and picks the next circuit with the largest expected information gain. A "What Ghostwire is thinking" panel shows the posterior and why the question was chosen.
 2. **Predict, then watch.** Ghostwire picks a new circuit where the learner's model and physics disagree. The learner predicts first, then sees two animated circuits side by side: *their model, running* and *real physics*. Moving dots are current (dot density = current), glow is brightness.
-3. **Check the new idea.** Two more circuits chosen to test the same idea; the report shows how the probability of that idea changed.
+3. **Check the new idea.** Two more unseen circuits where your model and physics disagree; the report counts how many you answered like physics and how many like the old idea.
 4. **Mind lab (for teachers).** Toggle the four ideas to build any of the 16 minds and run it on any circuit; see how each mind would score on a fixed quiz.
 
 ## The 16 minds
@@ -41,6 +42,7 @@ All off = standard physics (ideal battery, identical ohmic bulbs, brightness = I
 - *Textbook-style quiz*: my own selection of 8 typical items, not a published instrument. Removing its two items that every model answers alike barely helps (50.3%).
 - The app as shipped (stop after 5+ questions once 90% sure, max 8): 89.5% at 6.2 questions on average. Its fit check flags 7.1% of in-model learners and 83.7% of random responders.
 - Guessing the model from the quiz score alone: 21.5%.
+- Learners who misreport confidence (always "Sure" with 15% slips / always "Guessing" with 5% slips): adaptive 90.0% / 98.7%.
 - Intervals cover simulation sampling error only.
 
 **Limits.** Simulated learners come from the same model family the diagnosis assumes, so these numbers are an upper bound for real students. No classroom data yet.
@@ -54,7 +56,7 @@ python3 -m http.server -d dist # open http://localhost:8000
 python e2e/smoke.py http://localhost:8000 shots USE   # Playwright walk-through as a "used up" learner
 ```
 
-No JavaScript dependencies, no build step, no tracking. The only external request is the Pretendard web font from jsDelivr.
+No JavaScript dependencies, no bundler (build.sh only copies files), no tracking. The only external request is the Pretendard web font from jsDelivr.
 
 ## AI use
 

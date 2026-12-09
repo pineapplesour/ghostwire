@@ -25,7 +25,7 @@ function makeLearner(s, R, { slip, q, k }) {
   };
 }
 
-function run(policy, learner, R, steps) {
+function run(policy, learner, R, steps, assume = SLIP.unsure) {
   let post = uniform(); const asked = new Set(), trace = [];
   for (let t = 0; t < steps; t++) {
     let it;
@@ -35,7 +35,7 @@ function run(policy, learner, R, steps) {
     else if (policy === "bestfixed") it = byId[BEST[t % BEST.length]];
     else { const left = ITEMS.filter(i => !asked.has(i.id)); it = left[Math.floor(R() * left.length)]; }
     asked.add(it.id);
-    post = update(post, it, learner(it), SLIP.unsure);
+    post = update(post, it, learner(it), assume);
     trace.push(post);
   }
   return trace;
@@ -48,6 +48,8 @@ const CONDS = [
   { name: "inconsistent", slip: 0.10, q: 0.2, k: CONSUME },
   { name: "weak use-up (k=0.15)", slip: 0.10, q: 0, k: 0.15 },
   { name: "strong use-up (k=0.5)", slip: 0.10, q: 0, k: 0.5 },
+  { name: "says Sure, slips 15%", slip: 0.15, q: 0, k: CONSUME, assume: SLIP.sure },
+  { name: "says Guessing, slips 5%", slip: 0.05, q: 0, k: CONSUME, assume: SLIP.guess },
 ];
 const POLICIES = ["adaptive", "bestfixed", "book2", "book", "random"];
 const STEPS = 12;
@@ -63,7 +65,7 @@ for (const [ci, cond] of CONDS.entries()) {
     const calib = Array(10).fill(0).map(() => [0, 0]);
     for (let n = 0; n < N; n++) {
       const s = n % 16; // balanced over the 16 models
-      const tr = run(pol, makeLearner(s, R, cond), R, steps);
+      const tr = run(pol, makeLearner(s, R, cond), R, steps, cond.assume ?? SLIP.unsure);
       tr.forEach((post, t) => {
         const m = mapState(post); if (m === s) exact[t]++;
         const mg = marginals(post); facet[t] += FACETS.filter((f, j) => (mg[f] > 0.5) === !!((s >> j) & 1)).length / 4;
