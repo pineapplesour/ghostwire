@@ -1,0 +1,2 @@
+{ "name": "ghostwire", "version": "1.0.0", "private": true, "type": "module",
+  "scripts": { "test": "node --test test/*.test.mjs", "evaluate": "node scripts/evaluate.mjs 3000 > data/results.json" } }

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghostwire - see the circuit in your head</title>
+<meta name="description" content="A circuits diagnosis that finds which mental model a learner is using, then runs that model next to real physics.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23ffd43b'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23191f28' stroke-width='2.5'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="#home" data-go="home"><span class="logo-dot"></span>Ghostwire</a>
+    <nav id="nav">
+      <a href="#home" data-go="home">Home</a>
+      <a href="#diagnose" data-go="diagnose">Diagnose</a>
+      <a href="#lab" data-go="lab">Mind lab</a>
+      <a href="#evidence" data-go="evidence">Evidence</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- HOME -->
+<section id="home" class="page">
+  <div class="wrap">
+    <div class="hero">
+      <p class="eyebrow">Circuits · ages 13+ · 5 minutes</p>
+      <h1>Same score.<br><span class="blue">Different minds.</span></h1>
+      <p class="lead">Three students each score 7 out of 8 on the same circuits quiz. Their grades are identical. The circuits in their heads are not. Ghostwire finds which picture a learner is reasoning with, then runs that picture next to real physics so they can see where it breaks.</p>
+      <div class="cta-row"><button class="btn primary" data-go="diagnose" id="startBtn">Find the circuit in my head</button><button class="btn soft" data-go="lab">Open the mind lab</button></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>One circuit, four minds</h2><p class="sub">Each panel runs the same circuit. Moving dots are current, glow is brightness. Only the first one is real physics; the other three are students who all scored 7/8.</p></div>
+      <div class="minds" id="homeMinds"></div>
+    </div>
+    <div class="grid3">
+      <div class="tile"><div class="big" id="kAdaptive">-</div><div class="tl">of simulated learners correctly diagnosed after 8 adaptive questions</div></div>
+      <div class="tile"><div class="big grey" id="kBook">-</div><div class="tl">with the same number of questions from a fixed textbook-style quiz</div></div>
+      <div class="tile"><div class="big grey" id="kScore">-</div><div class="tl">if you only look at the quiz score</div></div>
+    </div>
+    <p class="fine">Simulated learners with 15% careless answers, 16 possible models, 3,000 learners per method. Details and limits on the <a href="#evidence" data-go="evidence">Evidence</a> page.</p>
+  </div>
+</section>
+
+<!-- DIAGNOSE -->
+<section id="diagnose" class="page" hidden>
+  <div class="wrap narrow">
+    <div id="qView">
+      <div class="progress"><div id="progBar"></div></div>
+      <p class="eyebrow" id="qNum">Question 1</p>
+      <h2 class="qtext" id="qText"></h2>
+      <div class="qfig" id="qFig"></div>
+      <div class="opts" id="qOpts"></div>
+      <div class="conf">
+        <span>How sure are you?</span>
+        <div class="seg" id="qConf"><button data-v="sure">Sure</button><button data-v="unsure" class="on">Not sure</button><button data-v="guess">Guessing</button></div>
+      </div>
+      <button class="btn primary full" id="qNext" disabled>Next</button>
+      <details class="think" id="think">
+        <summary>What Ghostwire is thinking</summary>
+        <div id="thinkBody"></div>
+      </details>
+    </div>
+
+    <div id="rView" hidden>
+      <p class="eyebrow">Your result</p>
+      <h2 class="rhead" id="rHead"></h2>
+      <p class="lead" id="rLead"></p>
+      <div class="facets" id="rFacets"></div>
+
+      <div class="card" id="conflict">
+        <div class="card-h"><p class="eyebrow">Step 2 · Predict, then watch</p><h3 id="cText"></h3></div>
+        <div class="qfig" id="cFig"></div>
+        <div class="opts" id="cOpts"></div>
+        <div id="cReveal" hidden>
+          <div class="vs">
+            <div class="vs-col"><div class="vs-h ghost-h">Your model, running</div><div id="cGhost"></div></div>
+            <div class="vs-col"><div class="vs-h">Real physics</div><div id="cReal"></div></div>
+          </div>
+          <div class="explain" id="cExplain"></div>
+          <button class="btn primary full" id="cGo">Try two new circuits</button>
+        </div>
+      </div>
+
+      <div class="card" id="transfer" hidden>
+        <div class="card-h"><p class="eyebrow">Step 3 · Check the new idea</p><h3 id="tText"></h3></div>
+        <div class="qfig" id="tFig"></div>
+        <div class="opts" id="tOpts"></div>
+        <button class="btn primary full" id="tNext" disabled>Check</button>
+      </div>
+
+      <div class="card" id="report" hidden>
+        <div class="card-h"><p class="eyebrow">Summary</p><h3 id="repHead"></h3></div>
+        <div id="repBody"></div>
+        <div class="cta-row"><button class="btn soft" id="copyBtn">Copy summary for a teacher</button><button class="btn soft" id="againBtn">Start again</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MIND LAB -->
+<section id="lab" class="page" hidden>
+  <div class="wrap">
+    <div class="sec-h"><p class="eyebrow">Mind lab</p><h2>Build a mind, then run it.</h2><p class="sub">Switch ideas on and off to see how a learner holding them would expect the circuit to behave. For teachers: this is what each wrong answer is a symptom of.</p></div>
+    <div class="lab">
+      <div class="card lab-side">
+        <h3>Ideas this mind holds</h3>
+        <div id="labToggles"></div>
+        <h3 class="mt">Circuit</h3>
+        <div class="chips" id="labCircuits"></div>
+        <label class="row-toggle"><input type="checkbox" id="labVals"> Show brightness numbers</label>
+      </div>
+      <div class="card lab-main">
+        <div class="vs">
+          <div class="vs-col"><div class="vs-h ghost-h" id="labGhostH">This mind</div><div id="labGhost"></div></div>
+          <div class="vs-col"><div class="vs-h">Real physics</div><div id="labReal"></div></div>
+        </div>
+        <p class="sub" id="labNote"></p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>How each of the 16 minds scores on a fixed 8-question quiz</h3><p class="sub">No careless mistakes, just the model. Three different single misconceptions all earn 7/8.</p></div>
+      <div class="audit" id="audit"></div>
+    </div>
+  </div>
+</section>
+
+<!-- EVIDENCE -->
+<section id="evidence" class="page" hidden>
+  <div class="wrap">
+    <div class="sec-h"><p class="eyebrow">Evidence</p><h2>Does the diagnosis work?</h2><p class="sub">There is no classroom data yet, so this is a simulation study: thousands of virtual learners, each secretly holding one of the 16 models and answering with noise. We check whether Ghostwire recovers the hidden model. This tests the method, not real students; the plan for real students is below.</p></div>
+    <div class="card">
+      <div class="card-h"><h3>Correct diagnosis vs number of questions</h3><p class="sub">Learners make careless slips on 15% of answers. Exact match of the full model (all four ideas).</p></div>
+      <div id="curve" class="chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h3>Robustness: 8 questions, six kinds of learner</h3><p class="sub">Bars show 95% intervals. "Inconsistent" learners switch to a neighbouring model on 20% of questions. "Use-up" rows change how much current the learner thinks a bulb uses, which the diagnosis does not know.</p></div>
+      <div id="bars" class="chart"></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-h"><h3>Is the confidence honest?</h3><p class="sub">Adaptive, 8 questions, 15% slips. When Ghostwire says it is X% sure, how often is it right?</p></div><div id="calib"></div></div>
+      <div class="card"><div class="card-h"><h3>What a score can and cannot say</h3><p class="sub">Guessing the model from the 8-question quiz score alone (best possible guess per score).</p></div><div id="scoreOnly"></div></div>
+    </div>
+    <div class="card prose" id="method"></div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap foot">Ghostwire · built by a Yonsei University biomedical engineering student for ConstructEd 2026 · <a href="https://github.com/pineapplesour/ghostwire">source</a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

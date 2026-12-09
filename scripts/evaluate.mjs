@@ -1,0 +1,111 @@
+// Simulated-learner evaluation of the diagnosis.  usage: node scripts/evaluate.mjs [N] > data/results.json
+// Each simulated learner holds one of the 16 models and answers with noise. We measure how often the
+// diagnosis recovers the model, for three ways of choosing 8 questions, under several kinds of noise.
+import { STATES, FACETS, predict, options, stateName, CONSUME } from "../src/circuit.js";
+import { ITEMS, BOOK, byId } from "../src/items.js";
+import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE } from "../src/diagnose.js";
+
+const N = +(process.argv[2] || 3000);
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function wilson(k, n) { const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [+(c - h).toFixed(4), +(c + h).toFixed(4)]; }
+
+// Learner: true state s; per item, with prob q they reason with a neighbouring model (one facet flipped:
+// misconceptions are context-dependent), with prob slip they pick a different option at random.
+function makeLearner(s, R, { slip, q, k }) {
+  const cache = {};
+  return item => {
+    let st = s;
+    if (q && R() < q) st = s ^ (1 << Math.floor(R() * 4));
+    const key = item.id + ":" + st;
+    let a = cache[key];
+    if (!a) a = cache[key] = (k === CONSUME ? TABLE[item.id][st] : predict(item, { ...STATES[st], k }));
+    if (R() < slip) { const o = options(item).filter(x => x !== a); a = o[Math.floor(R() * o.length)]; }
+    return a;
+  };
+}
+
+function run(policy, learner, R, steps) {
+  let post = uniform(); const asked = new Set(), trace = [];
+  for (let t = 0; t < steps; t++) {
+    let it;
+    if (policy === "adaptive") it = nextItem(post, asked).item;
+    else if (policy === "book") it = byId[BOOK[t % BOOK.length]];
+    else { const left = ITEMS.filter(i => !asked.has(i.id)); it = left[Math.floor(R() * left.length)]; }
+    asked.add(it.id);
+    post = update(post, it, learner(it), SLIP.unsure);
+    trace.push(post);
+  }
+  return trace;
+}
+
+const CONDS = [
+  { name: "matched", slip: 0.05, q: 0, k: CONSUME },
+  { name: "noisy", slip: 0.15, q: 0, k: CONSUME },
+  { name: "very noisy", slip: 0.25, q: 0, k: CONSUME },
+  { name: "inconsistent", slip: 0.10, q: 0.2, k: CONSUME },
+  { name: "weak use-up (k=0.15)", slip: 0.10, q: 0, k: 0.15 },
+  { name: "strong use-up (k=0.5)", slip: 0.10, q: 0, k: 0.5 },
+];
+const POLICIES = ["adaptive", "random", "book"];
+const STEPS = 12;
+const out = { N, consume: CONSUME, slipAssumed: SLIP.unsure, items: ITEMS.length, book: BOOK, conds: [] };
+
+for (const [ci, cond] of CONDS.entries()) {
+  const res = { ...cond, policies: {} };
+  for (const pol of POLICIES) {
+    const R = rng(1000 + ci * 10 + POLICIES.indexOf(pol));
+    const steps = pol === "book" ? 8 : STEPS;
+    const exact = Array(steps).fill(0), facet = Array(steps).fill(0);
+    let conf8 = 0; const perState = Array(16).fill(0).map(() => [0, 0]);
+    const calib = Array(10).fill(0).map(() => [0, 0]);
+    for (let n = 0; n < N; n++) {
+      const s = n % 16; // balanced over the 16 models
+      const tr = run(pol, makeLearner(s, R, cond), R, steps);
+      tr.forEach((post, t) => {
+        const m = mapState(post); if (m === s) exact[t]++;
+        const mg = marginals(post); facet[t] += FACETS.filter((f, j) => (mg[f] > 0.5) === !!((s >> j) & 1)).length / 4;
+      });
+      const p8 = tr[7], m8 = mapState(p8);
+      perState[s][1]++; if (m8 === s) perState[s][0]++;
+      const b = Math.min(9, Math.floor(p8[m8] * 10)); calib[b][1]++; if (m8 === s) calib[b][0]++;
+      conf8 += p8[m8];
+    }
+    res.policies[pol] = {
+      exact: exact.map(x => +(x / N).toFixed(4)), facet: facet.map(x => +(x / N).toFixed(4)),
+      exact8: +(exact[7] / N).toFixed(4), exact8CI: wilson(exact[7], N), facet8: +(facet[7] / N).toFixed(4),
+      meanConfidence8: +(conf8 / N).toFixed(4),
+      perState8: perState.map(([k, n], s) => ({ state: stateName(STATES[s]), acc: +(k / n).toFixed(3) })),
+      calibration8: calib.map(([k, n], b) => ({ bin: `${b * 10}-${b * 10 + 10}%`, n, acc: n ? +(k / n).toFixed(3) : null })),
+    };
+    process.stderr.write(`${cond.name.padEnd(22)} ${pol.padEnd(9)} exact@8 ${(exact[7] / N * 100).toFixed(1)}%  facets@8 ${(facet[7] / N * 100).toFixed(1)}%\n`);
+  }
+  out.conds.push(res);
+}
+
+// Score-only baseline: how well can the model be guessed from the 8-item quiz score alone?
+{
+  const R = rng(77), cond = CONDS[1], counts = {};
+  for (let n = 0; n < N; n++) {
+    const s = n % 16, L = makeLearner(s, R, cond);
+    const score = BOOK.filter(id => L(byId[id]) === TABLE[id][0]).length;
+    ((counts[score] ||= Array(16).fill(0))[s])++;
+  }
+  let hit = 0; const rows = [];
+  for (const [score, c] of Object.entries(counts)) {
+    const best = c.indexOf(Math.max(...c)); hit += c[best];
+    rows.push({ score: +score, learners: c.reduce((a, b) => a + b, 0), modelsPresent: c.filter(x => x >= Math.max(3, 0.03 * c.reduce((a, b) => a + b, 0))).length, bestGuess: stateName(STATES[best]) });
+  }
+  out.scoreOnly = { cond: cond.name, exact: +(hit / N).toFixed(4), exactCI: wilson(hit, N), byScore: rows };
+  process.stderr.write(`score-only guess from quiz score: ${(hit / N * 100).toFixed(1)}%\n`);
+}
+
+// Noise-free audit of the quiz itself.
+out.audit = STATES.map((f, k) => ({
+  state: stateName(f),
+  bookScore: BOOK.filter(id => TABLE[id][k] === TABLE[id][0]).length,
+  bankScore: ITEMS.filter(i => TABLE[i.id][k] === TABLE[i.id][0]).length,
+}));
+const sig = ids => k => ids.map(id => TABLE[id][k]).join();
+out.distinct = { book: new Set(STATES.map((_, k) => sig(BOOK)(k))).size, bank: new Set(STATES.map((_, k) => sig(ITEMS.map(i => i.id))(k))).size };
+out.nonDiscriminating = ITEMS.filter(i => new Set(TABLE[i.id]).size === 1).map(i => i.id);
+console.log(JSON.stringify(out));
