@@ -1,6 +1,6 @@
-import { FACETS, STATES, predict, parse, bulbs, options } from "./src/circuit.js";
+import { FACETS, STATES, predict, parse, bulbs, options, solve } from "./src/circuit.js";
 import { ITEMS, BOOK, byId, optionLabel } from "./src/items.js";
-import { uniform, update, nextItem, marginals, mapState, SLIP, TABLE, likelihood, fit } from "./src/diagnose.js";
+import { uniform, update, nextItem, marginals, mapState, mapClass, SLIP, TABLE, likelihood, fit } from "./src/diagnose.js";
 import { draw } from "./src/render.js";
 import { FACET_TEXT } from "./src/text.js";
 
@@ -49,7 +49,8 @@ function figure(box, item, facets, opts = {}) {
     if (cap) cell.appendChild(h("div", "figcap", cap));
     box.appendChild(cell);
     const hl = item.type === "chg" && cap === "After" ? addedParts(item.from, item.to) : new Set();
-    out.push(draw(holder, src, { facets, animate: !!opts.animate, ghost: !!opts.ghost, highlight: hl, values: opts.values, neutral: !!opts.neutral }));
+    const freeze = item.type === "chg" && cap === "After" && facets.SEQ && item.up ? Object.fromEntries(item.up.map(id => [id, solve(item.from, facets).I[id]])) : null;
+    out.push(draw(holder, src, { facets, animate: !!opts.animate, ghost: !!opts.ghost, highlight: hl, values: opts.values, neutral: !!opts.neutral, freeze }));
   }
   return out;
 }
@@ -136,7 +137,7 @@ $("#qNext").onclick = () => {
   const before = D.post;
   D.post = update(D.post, D.cur, D.ans, SLIP[D.conf]);
   D.asked.add(D.cur.id); D.hist.push({ id: D.cur.id, ans: D.ans, conf: D.conf, right: D.ans === TABLE[D.cur.id][0] });
-  const n = D.hist.length, top = D.post[mapState(D.post)];
+  const n = D.hist.length, top = mapClass(D.post).p;
   if (n >= MAXQ || (n >= MINQ && top >= 0.9) || !nextItem(D.post, D.asked)) finish();
   else ask();
 };
@@ -145,18 +146,22 @@ function finish() {
   D.phase = "r"; D.final = D.post.slice();
   $("#qView").hidden = true; $("#rView").hidden = false; window.scrollTo({ top: 0, behavior: "instant" });
   const m = mapState(D.post), f = STATES[m], mg = marginals(D.post);
-  const held = FACETS.filter(x => mg[x] > 0.5);
+  // sequential reasoning cannot show up for someone who thinks the battery gives a fixed current
+  const hidden = x => x === "SEQ" && mg.CC > 0.5;
+  const held = FACETS.filter(x => mg[x] > 0.5 && !hidden(x));
   $("#rHead").textContent = held.length ? `You seem to reason with: ${held.map(x => FACET_TEXT[x].name).join(" + ")}` : "Your answers fit standard circuit physics.";
   const score = D.hist.filter(x => x.right).length;
-  $("#rLead").textContent = `${D.hist.length} questions, ${score} answered like a physics textbook. Of the 16 models Ghostwire knows, this one explains your answers best (${pct(D.post[m])} probability). A score alone would not show which ideas produced the misses.`;
+  $("#rLead").textContent = `${D.hist.length} questions, ${score} answered like a physics textbook. Best-fitting combination: ${held.length ? held.map(x => FACET_TEXT[x].name).join(" + ") : "standard physics"} (${pct(mapClass(D.post).p)} of Ghostwire's belief). The cards below show the chance you hold each idea at all. A score alone would not show which ideas produced the misses.`;
   D.fit = fit(D.post, D.hist);
   if (!D.fit.ok) {
-    $("#rHead").textContent = "None of my 16 models explains your answers well.";
+    $("#rHead").textContent = "None of my 32 models explains your answers well.";
     $("#rLead").textContent = `${D.fit.miss} of your ${D.fit.n} answers disagree even with the closest model. That can mean guessing, or an idea Ghostwire does not model yet (a teacher should talk it through with you). The closest model is shown below.`;
   }
   const fb = $("#rFacets"); fb.innerHTML = "";
   for (const x of FACETS) {
-    const c = h("div", "fc" + (mg[x] > 0.5 ? " held" : ""), `<div class="pct">${pct(mg[x])}</div><h4>${FACET_TEXT[x].name}</h4><p>${FACET_TEXT[x].belief}</p>`);
+    const c = hidden(x)
+      ? h("div", "fc", `<div class="pct">?</div><h4>${FACET_TEXT[x].name}</h4><p>Can't tell: if the battery gives a fixed current, this idea makes no visible difference.</p>`)
+      : h("div", "fc" + (mg[x] > 0.5 ? " held" : ""), `<div class="pct">${pct(mg[x])}</div><h4>${FACET_TEXT[x].name}</h4><p>${FACET_TEXT[x].belief}</p>`);
     fb.appendChild(c);
   }
   // conflict: focus on the strongest held idea; otherwise show a common wrong model
@@ -293,7 +298,7 @@ async function showEvidence() {
     for (let v = 0; v <= 1.001; v += 0.25) s += `<line class="ax" x1="${l}" x2="${W - rr}" y1="${Y(v)}" y2="${Y(v)}"/><text class="axl" x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
     for (let k = 1; k <= 12; k++) s += `<text class="axl" x="${X(k)}" y="${H - b + 18}" text-anchor="middle">${k}</text>`;
     s += `<text class="axl" x="${(l + W - rr) / 2}" y="${H - 4}" text-anchor="middle">questions asked</text>`;
-    s += `<line x1="${X(1)}" x2="${W - rr}" y1="${Y(1 / 16)}" y2="${Y(1 / 16)}" stroke="#d1d6db" stroke-dasharray="4 4"/><text class="axl" x="${W - rr + 6}" y="${Y(1 / 16) + 4}">chance (1 in 16)</text>`;
+    s += `<line x1="${X(1)}" x2="${W - rr}" y1="${Y(1 / r.classes)}" y2="${Y(1 / r.classes)}" stroke="#d1d6db" stroke-dasharray="4 4"/><text class="axl" x="${W - rr + 6}" y="${Y(1 / r.classes) + 4}">chance (1 in ${r.classes})</text>`;
     for (const p of ["random", "adaptive", "book", "bestfixed"]) {
       const a = c.policies[p].exact;
       s += `<polyline fill="none" stroke="${COL[p]}" stroke-width="3" points="${a.map((v, k) => `${X(k + 1)},${Y(v)}`).join(" ")}"/>`;
@@ -327,23 +332,23 @@ async function showEvidence() {
 const METHOD = r => `
 <h3>How it works</h3>
 <ul>
-<li><b>Four ideas, sixteen minds.</b> Each idea is a misconception reported in physics education research: battery as a fixed-current source, current used up by bulbs, current splitting evenly at a fork, and bare wires being ignored. A learner may hold any combination, giving 16 models (one of them is standard physics).</li>
+<li><b>Five ideas, 32 minds.</b> Each idea is a misconception reported in physics education research: battery as a fixed-current source, current used up by bulbs, current splitting evenly at a fork, bare wires being ignored, and sequential reasoning (a change only affects what comes after it). Any combination gives 32 models, one of them standard physics. ${r.classes} of them can be told apart: for a learner who thinks the battery gives a fixed current, sequential reasoning never changes an answer, so those pairs count as one.</li>
 <li><b>Every model is runnable.</b> One solver walks the circuit tree and switches each idea on or off. With all ideas off it is ordinary circuit analysis (ideal battery, identical bulbs, brightness = I²R). The same solver draws the "ghost" circuits.</li>
-<li><b>Diagnosis.</b> A Bayesian posterior over the 16 models. An answer that matches a model's prediction has likelihood 1 - slip; any other answer shares the slip. Slip is 6%, 15% or 35% depending on whether the learner says Sure, Not sure or Guessing.</li>
-<li><b>Choosing questions.</b> From a bank of ${r.items} circuits, the next question is the one with the largest expected information gain about the model. ${r.nonDiscriminating.length} of the ${r.items} questions get the same answer from all 16 models and are never picked.</li>
+<li><b>Diagnosis.</b> A Bayesian posterior over the 32 models. An answer that matches a model's prediction has likelihood 1 - slip; any other answer shares the slip. Slip is 6%, 15% or 35% depending on whether the learner says Sure, Not sure or Guessing.</li>
+<li><b>Choosing questions.</b> From a bank of ${r.items} circuits, the next question is the one with the largest expected information gain about the model. ${r.nonDiscriminating.length} of the ${r.items} questions get the same answer from all 32 models and are never picked.</li>
 <li><b>Fit check.</b> If at least max(2, 30%) of the answers disagree with the closest model, Ghostwire says no model fits instead of forcing a label. In simulation this flags about 7% of in-model learners with 15% slips and about 83% of random responders.</li>
 <li><b>After diagnosis.</b> The learner predicts a new circuit where their model and physics disagree, then watches both run side by side, then tries two new circuits chosen to test the same idea.</li>
 </ul>
 <h3>What the numbers do and do not show</h3>
 <ul>
-<li>The simulated learners are built from the same 16 models the diagnosis assumes. That makes these results an upper bound for real students, whose ideas are messier. The "inconsistent" and "use-up" rows are partial checks of that gap.</li>
-<li>The textbook-style quiz is my own choice of 8 typical items, not a published instrument; it separates only ${r.distinct.book} of the 16 models even with no careless answers. Two of its items get the same answer from every model, so I also report a stronger version without them (still ${r.distinct.book2} of 16) and the best fixed 8-question test the same information criterion can build (all ${r.distinct.bestFixed} of 16). Most of the gain over the textbook quiz comes from asking discriminating questions; adapting to each learner adds the rest.</li>
+<li>The simulated learners are built from the same 32 models the diagnosis assumes. That makes these results an upper bound for real students, whose ideas are messier. The "inconsistent" and "use-up" rows are partial checks of that gap.</li>
+<li>The textbook-style quiz is my own choice of 8 typical items, not a published instrument; it separates only ${r.distinct.book} of the ${r.classes} classes even with no careless answers. Two of its items get the same answer from every model, so I also report a stronger version without them (${r.distinct.book2}) and the best fixed 8-question test the same information criterion can build (${r.distinct.bestFixed}). Most of the gain over the textbook quiz comes from asking discriminating questions; adapting to each learner adds the rest.</li>
 <li>The 95% intervals cover only simulation sampling error, not the gap between these models and real students.</li>
 <li>No real learners have used Ghostwire yet. The predict-and-watch step is based on the conceptual-change idea of making a learner's own prediction fail visibly; I have not measured whether it works here.</li>
 </ul>
 <h3>Next: testing with real students</h3>
 <ul>
-<li>Check the 16 models against real answer patterns: give the bank to a class and measure how many students pass the fit check. If many do not, the model set is missing ideas (sequential reasoning is the first candidate).</li>
+<li>Check the 32 models against real answer patterns: give the bank to a class and measure how many students pass the fit check. If many do not, the model set is missing ideas (confusing current with voltage is the next candidate).</li>
 <li>Compare with a published circuits test such as DIRECT (Engelhardt &amp; Beichner, 2004) on the same students.</li>
 <li>Pre/post and one-week delayed tests, with and without the predict-and-watch step, to see whether the change lasts.</li>
 </ul>`;

@@ -1,5 +1,7 @@
-// Draw a series-parallel circuit as SVG and animate it under any of the 16 models.
-// Moving dots = current (speed proportional to current), bulb glow = brightness (I^2).
+// Draw a series-parallel circuit as SVG and animate it under any of the 32 models.
+// Moving dots = charge. Real physics: dot spacing is constant (charge density does not change) and
+// speed is proportional to current. Ghost models thin the dots out instead, to show the learner's idea
+// that current is a substance that can run low. Bulb glow = brightness (I^2).
 import { parse, solve } from "./circuit.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -121,10 +123,12 @@ export function draw(container, src, opts = {}) {
   let res = null, raf = 0, t0 = performance.now();
   function set(facets) {
     res = solve(L.tree, facets || {});
+    // sequential reasoning: bulbs upstream of a change keep the brightness they had before it
+    if (opts.freeze) for (const [id, v] of Object.entries(opts.freeze)) res.I[id] = v;
     for (const s of L.segs) {
       s.I = Math.max(0, s.cur(res.flowReal, res));
       s.path.classList.toggle("ignored", !!s.wire && !res.flowReal.get(s.wire));
-      const n = s.I > 1e-9 ? Math.max(1, Math.round(s.len * Math.min(s.I, 3) / 24)) : 0; // dot density = current
+      const n = s.I > 1e-9 ? Math.max(1, Math.round(s.len * (opts.ghost ? Math.min(s.I, 3) : 1) / 24)) : 0;
       while (s.dots.length < n) s.dots.push(el("circle", { r: 2.6, class: "dot" }, gD));
       while (s.dots.length > n) s.dots.pop().remove();
     }
@@ -143,7 +147,7 @@ export function draw(container, src, opts = {}) {
     const t = (now - t0) / 1000;
     for (const s of L.segs) {
       if (!s.dots.length) continue;
-      const sp = s.len / s.dots.length, off = (t * 45) % sp; // same speed everywhere, so dots per second = current
+      const sp = s.len / s.dots.length, off = (t * (opts.ghost ? 45 : 45 * Math.min(s.I, 3))) % sp;
       s.dots.forEach((d, k) => { const [x, y] = at(s.pts, (off + k * sp) % s.len); d.setAttribute("cx", x.toFixed(1)); d.setAttribute("cy", y.toFixed(1)); });
     }
     if (opts.animate) raf = requestAnimationFrame(frame);

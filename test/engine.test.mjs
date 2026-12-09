@@ -37,12 +37,15 @@ test("each misconception facet behaves as described", () => {
   assert.ok(solve("s(A,B)", { USE: true }).I.A > solve("s(A,B)", { USE: true }).I.B, "USE: first bulb brighter");
   close(solve("p(A,s(B,C))", { EQ: true }).I.A, solve("p(A,s(B,C))", { EQ: true }).I.B, "EQ: equal split");
   close(solve("s(A,p(B,w))", { SHORT: true }).I.B, solve("s(A,B)", { SHORT: true }).I.B, "SHORT: wire ignored");
+  const tail = ITEMS.find(i => i.id === "tail");
+  assert.equal(predict(tail, {}), "dimmer"); assert.equal(predict(tail, { SEQ: true }), "same", "SEQ: a change after A does not reach A");
 });
 
-test("all 16 models are distinguishable by the bank; the 8-item quiz cannot do it", () => {
+test("the bank separates 24 classes of the 32 models; only constant-current + sequential pairs merge; the quiz separates far fewer", () => {
   const sig = ids => k => ids.map(id => TABLE[id][k]).join();
-  assert.equal(new Set(STATES.map((_, k) => sig(ITEMS.map(i => i.id))(k))).size, 16);
-  assert.ok(new Set(STATES.map((_, k) => sig(BOOK)(k))).size < 16);
+  assert.equal(new Set(STATES.map((_, k) => sig(ITEMS.map(i => i.id))(k))).size, 24);
+  STATES.forEach((f, k) => { if (f.SEQ && !f.CC) assert.notEqual(sig(ITEMS.map(i => i.id))(k), sig(ITEMS.map(i => i.id))(k ^ 16)); });
+  assert.ok(new Set(STATES.map((_, k) => sig(BOOK)(k))).size < 24);
 });
 
 test("physics answers every item correctly by definition; a USE learner still scores 7/8 on the quiz", () => {

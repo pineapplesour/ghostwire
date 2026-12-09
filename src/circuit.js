@@ -10,9 +10,11 @@
 //   USE   current is used up by each bulb it passes (instead of conserved)
 //   EQ    current splits equally at a junction (instead of by branch resistance)
 //   SHORT a bare wire across part of the circuit is ignored
+//   SEQ   sequential reasoning: a change only affects bulbs the current reaches after the change point
+//         (applies to "what changes" items; bulbs upstream of the change are predicted unchanged)
 // All facets off = standard physics (ideal battery, identical ohmic bulbs).
 
-export const FACETS = ["CC", "USE", "EQ", "SHORT"];
+export const FACETS = ["CC", "USE", "EQ", "SHORT", "SEQ"];
 export const CONSUME = 1 / 3; // fraction of current a bulb "uses up" under USE (sensitivity tested in scripts/)
 
 export function parse(src) {
@@ -127,16 +129,17 @@ export function predict(item, facets) {
     return ["y", "same", "x"][cmp(a.I[item.x], b.I[item.y]) + 1];
   }
   const a = solve(item.from, facets).I[item.x], b = solve(item.to, facets).I[item.x];
+  if (facets.SEQ && item.up?.includes(item.x) && cmp(a, 0) !== 0) return "same";
   if (cmp(b, 0) === 0 && cmp(a, 0) !== 0) return "off";
   return ["dimmer", "same", "brighter"][cmp(b, a) + 1];
 }
 
-export function stateFacets(k) { // k in 0..15 -> facet object
+export function stateFacets(k) { // k in 0..31 -> facet object
   const f = {};
   FACETS.forEach((name, j) => { f[name] = !!(k >> j & 1); });
   return f;
 }
-export const STATES = Array.from({ length: 16 }, (_, k) => stateFacets(k));
+export const STATES = Array.from({ length: 1 << FACETS.length }, (_, k) => stateFacets(k));
 export function stateName(f) {
   const on = FACETS.filter(n => f[n]);
   return on.length ? on.join("+") : "physics";

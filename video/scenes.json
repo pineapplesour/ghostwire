@@ -5,23 +5,23 @@
  },
  {
   "id": "problem",
-  "say": "Here is one circuit, run four times. The first panel is real physics. The other three are students who each scored seven out of eight on the same circuits quiz. One thinks bulbs use up current. One splits current evenly at every fork. One ignores the bare wire. Same grade, three different broken pictures."
+  "say": "Here is one circuit, run four times. The first panel is real physics. The other three are runnable models of documented misconceptions, and each one scores seven out of eight on the same circuits quiz. One thinks bulbs use up current. One splits current evenly at every fork. One ignores the bare wire. Same grade, three different broken pictures."
  },
  {
   "id": "audit",
-  "say": "I built all sixteen combinations of these four documented misconceptions as runnable models, and gave each one a typical eight question quiz. Three different single misconceptions all score seven out of eight. Even with no careless mistakes, the quiz can only tell ten of the sixteen minds apart."
+  "say": "I built all thirty two combinations of five documented misconceptions as runnable models, and gave each one a typical eight question quiz. Three different single misconceptions all score seven out of eight. Even with no careless mistakes, the quiz can only tell fourteen of the twenty four distinguishable minds apart."
  },
  {
   "id": "ask",
-  "say": "So Ghostwire asks differently. Each question is a brightness prediction. After every answer it updates a probability over all sixteen minds, and picks the next circuit that should tell it the most. This panel shows its reasoning, so the diagnosis is not a black box. I'm answering as a student who believes current gets used up."
+  "say": "So Ghostwire asks differently. Each question is a brightness prediction. After every answer it updates a probability over all thirty two minds, and picks the next circuit that should tell it the most. This panel shows its reasoning, so the diagnosis is not a black box. I'm answering as a student who believes current gets used up."
  },
  {
   "id": "result",
-  "say": "After five questions, three of them answered correctly, Ghostwire finds that current gets used up explains these answers far better than any other model. A score would have called this student mostly fine."
+  "say": "After five questions, four of them answered correctly, Ghostwire finds that current gets used up explains these answers far better than any other model. Four out of five would have called this student fine."
  },
  {
   "id": "ghost",
-  "say": "Now the important part. Ghostwire picks a new circuit where this student's model and physics disagree. The student predicts first. Then their own model runs in purple, next to real physics in blue. In the ghost, the first bulb is brighter and fewer dots come back to the battery. In reality, current is the same all the way round. What a bulb uses is energy."
+  "say": "Now the important part. Ghostwire picks a new circuit where this student's model and physics disagree. The student predicts first. Then their own model runs in purple, next to real physics in blue. In the ghost, the first bulb is brighter and the dots thin out on the way back to the battery. In reality the dots stay evenly spaced, and the current is the same all the way round. What a bulb uses is energy."
  },
  {
   "id": "transfer",
@@ -33,7 +33,7 @@
  },
  {
   "id": "evidence",
-  "say": "Does the diagnosis work? There is no classroom data yet, so I tested it with three thousand simulated learners per condition, each secretly holding one of the sixteen models and making careless slips on fifteen percent of answers. After eight questions, Ghostwire recovers the exact model ninety one percent of the time. The best fixed eight question test reaches eighty one percent, and a typical textbook quiz forty eight. These learners come from the same model family, so this is an upper bound. The next step is real classrooms."
+  "say": "Does the diagnosis work? There is no classroom data yet, so I tested it with three thousand simulated learners per condition, each secretly holding one of the thirty two models and making careless slips on fifteen percent of answers. After eight questions, Ghostwire recovers the exact model eighty eight percent of the time. The best fixed eight question test reaches seventy six percent, and a typical textbook quiz forty five. These learners come from the same model family, so this is an upper bound. The next step is real classrooms."
  },
  {
   "id": "close",

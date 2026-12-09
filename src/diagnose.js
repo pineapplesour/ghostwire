@@ -1,4 +1,4 @@
-// Bayesian diagnosis over the 16 models, with adaptive item choice by expected information gain.
+// Bayesian diagnosis over the 32 models, with adaptive item choice by expected information gain.
 import { STATES, FACETS, predict, options } from "./circuit.js";
 import { ITEMS } from "./items.js";
 
@@ -8,6 +8,18 @@ export const SLIP = { sure: 0.06, unsure: 0.15, guess: 0.35 };
 
 // Precompute every model's answer to every item.
 export const TABLE = Object.fromEntries(ITEMS.map(it => [it.id, STATES.map(f => predict(it, f))]));
+
+// Models that answer every question in the bank identically cannot be told apart by any test built
+// from it (e.g. a constant-current thinker shows no extra sign of sequential reasoning). They form one class.
+const SIG = STATES.map((_, k) => ITEMS.map(it => TABLE[it.id][k]).join());
+export const CLASS = STATES.map((_, k) => SIG.indexOf(SIG[k]));
+export function mapClass(post) {
+  const mass = {};
+  post.forEach((p, k) => { mass[CLASS[k]] = (mass[CLASS[k]] || 0) + p; });
+  let best = null;
+  for (const [c, m] of Object.entries(mass)) if (best === null || m > mass[best]) best = c;
+  return { cls: +best, p: mass[best] };
+}
 
 export function likelihood(item, answer, slip) {
   const n = options(item).length;

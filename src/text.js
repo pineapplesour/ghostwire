@@ -21,6 +21,13 @@ export const FACET_TEXT = {
     bridge: "Two exits from a hall: more people leave through the wide door than the narrow one.",
     source: "Engelhardt & Beichner 2004 (\"local reasoning\")",
   },
+  SEQ: {
+    name: "Changes flow forward only",
+    belief: "A change in the circuit only affects the bulbs that come after it.",
+    reality: "The whole loop settles at once. Adding a bulb at the far end makes the total current smaller everywhere, so the first bulb dims too.",
+    bridge: "Pinch a garden hose near its end: the water slows at the tap as well, not just after the pinch.",
+    source: "Closset 1983; Shipstone 1984 (sequential reasoning)",
+  },
   SHORT: {
     name: "Bare wire changes nothing",
     belief: "A plain wire connected across a bulb doesn't change anything.",
