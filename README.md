@@ -62,7 +62,7 @@ No JavaScript dependencies, no bundler (build.sh only copies files), no tracking
 
 ## AI use
 
-Most of the code and text was drafted by an AI coding assistant (Claude Code) under my direction; the tests and the evaluation script are how the claims here are checked. Misconception sources were checked against the papers' abstracts and published summaries; Closset (1983) is cited through Shipstone (1984). The rules for "even split" and "bare wire changes nothing" are my own formalisations of difficulties those papers report, not rules defined in them.
+Most of the code and text was drafted by an AI coding assistant (Claude Code) under my direction; the tests and the evaluation script are how the claims here are checked. Executable bug models go back to BUGGY (Brown & Burton, Cognitive Science 2, 155, 1978). Misconception sources were checked against the papers' abstracts and published summaries; Closset (1983) is cited through Shipstone (1984). The rules for "even split" and "bare wire changes nothing" are my own formalisations of difficulties those papers report, not rules defined in them.
 
 ## License
 

@@ -1,15 +1,18 @@
 """End-to-end smoke test: walk the whole learner flow as a simulated 'current gets used up' learner, take screenshots.
-usage: python e2e/smoke.py BASE_URL OUT_DIR [mind]   (mind: facet names joined by +, default USE)"""
+usage: python e2e/smoke.py BASE_URL OUT_DIR [mind] [after]   (mind: facet names joined by +, default USE;
+after=physics: answer the two new circuits like physics, i.e. a learner whose prediction changed)"""
 import sys, os, json
 from playwright.sync_api import sync_playwright
 BASE, OUT = sys.argv[1].rstrip("/") + "/", sys.argv[2]
 MIND = {f: True for f in (sys.argv[3] if len(sys.argv) > 3 else "USE").split("+") if f and f != "physics"}
+AFTER = {} if len(sys.argv) > 4 and sys.argv[4] == "physics" else MIND
 os.makedirs(OUT, exist_ok=True)
 CHROME = os.path.expanduser("~/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome")
 errors = []
 def answer(pg, scope):
+    mind = AFTER if scope == "t" else MIND
     v = pg.evaluate("""async ([mind, scope]) => { const m = await import('./src/circuit.js'); const D = window.__gw.D;
-      const it = scope === 'q' ? D.cur : scope === 'c' ? D.conflict : D.tItems[D.tk]; return m.predict(it, mind); }""", [MIND, scope])
+      const it = scope === 'q' ? D.cur : scope === 'c' ? D.conflict : D.tItems[D.tk]; return m.predict(it, mind); }""", [mind, scope])
     pg.click(f"#{scope}Opts .opt[data-v='{v}']")
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME)
