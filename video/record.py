@@ -37,7 +37,7 @@ srt, PUMP = [], [None]
 t0 = None
 
 
-def now(): return time.time() - t0
+def now(): return time.monotonic() - t0
 def nap(sec=0.05):
     PUMP[0].wait_for_timeout(int(sec * 1000)) if PUMP[0] else time.sleep(sec)
 
@@ -69,8 +69,8 @@ def scene(pg, sid, actions):
 
 
 def wait(sec, tick):
-    t = time.time()
-    while time.time() - t < sec: tick(); nap(0.05)
+    t = time.monotonic()
+    while time.monotonic() - t < sec: tick(); nap(0.05)
 
 
 def move(pg, sel, tick, dx=None, dy=None):
@@ -116,13 +116,13 @@ with sync_playwright() as p:
     frames = []; cdp = ctx.new_cdp_session(pg)
     def on_frame(ev):
         fn = os.path.join(fdir, f"{len(frames):05d}.jpg")
-        open(fn, "wb").write(base64.b64decode(ev["data"])); frames.append((ev["metadata"]["timestamp"], fn))
+        open(fn, "wb").write(base64.b64decode(ev["data"])); frames.append((time.monotonic(), fn))  # receipt time: WSL wall clock can jump
         try: cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
         except Exception: pass
     cdp.on("Page.screencastFrame", on_frame)
     pg.set_content(TITLE)
     cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92, "maxWidth": W, "maxHeight": H, "everyNthFrame": 1})
-    t0 = time.time()
+    t0 = time.monotonic()
     scene(pg, "title", lambda tick: None)
 
     def problem(tick):
@@ -145,11 +145,11 @@ with sync_playwright() as p:
             pick(pg, "q", tick, 1.0)
             if k == 0: scroll_to(pg, 600, tick, 1.0); move(pg, "#thinkBody .why:last-child", tick); wait(2.5, tick); scroll_to(pg, 0, tick, 0.8)
             click(pg, "#qNext", tick, pause=1.2)
+        while pg.is_visible("#qView"):
+            pick(pg, "q", tick, 0.5); click(pg, "#qNext", tick, pause=0.6)
     scene(pg, "ask", ask)
 
     def result(tick):
-        while pg.is_visible("#qView"):
-            pick(pg, "q", tick, 0.7); click(pg, "#qNext", tick, pause=0.8)
         scroll_to(pg, 0, tick, 0.5); move(pg, "#rLead", tick); wait(2.5, tick); move(pg, "#rFacets .fc.held", tick)
     scene(pg, "result", result)
 
@@ -185,7 +185,7 @@ with sync_playwright() as p:
 
     scene(pg, "close", lambda tick: pg.set_content(CLOSE))
     wait(1.5, lambda: None)
-    t_end = time.time()
+    t_end = time.monotonic()
     cdp.send("Page.stopScreencast"); ctx.close(); b.close()
 
 keep = sorted(frames)

@@ -129,6 +129,7 @@ export function draw(container, src, opts = {}) {
       while (s.dots.length > n) s.dots.pop().remove();
     }
     for (const [id, b] of Object.entries(bulbs)) {
+      if (opts.neutral) continue; // question figures must not give the answer away
       const I = res.I[id], br = Math.min(I * I, 2.25);
       b.glow.setAttribute("r", (15 + 22 * Math.sqrt(br)).toFixed(1));
       b.glow.style.opacity = (Math.min(1, Math.sqrt(br)) * 0.95).toFixed(3);

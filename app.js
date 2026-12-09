@@ -49,7 +49,7 @@ function figure(box, item, facets, opts = {}) {
     if (cap) cell.appendChild(h("div", "figcap", cap));
     box.appendChild(cell);
     const hl = item.type === "chg" && cap === "After" ? addedParts(item.from, item.to) : new Set();
-    out.push(draw(holder, src, { facets, animate: !!opts.animate, ghost: !!opts.ghost, highlight: hl, values: opts.values }));
+    out.push(draw(holder, src, { facets, animate: !!opts.animate, ghost: !!opts.ghost, highlight: hl, values: opts.values, neutral: !!opts.neutral }));
   }
   return out;
 }
@@ -112,7 +112,7 @@ function thinking(item) {
 }
 function renderQuestion(item, figBox, optBox, textEl, onPick) {
   textEl.textContent = item.text;
-  figure(figBox, item, {}, {});
+  figure(figBox, item, {}, { neutral: true });
   optBox.innerHTML = "";
   for (const o of options(item)) {
     const b = h("button", "opt", optionLabel(item, o)); b.dataset.v = o;
@@ -143,7 +143,7 @@ $("#qNext").onclick = () => {
 
 function finish() {
   D.phase = "r"; D.final = D.post.slice();
-  $("#qView").hidden = true; $("#rView").hidden = false;
+  $("#qView").hidden = true; $("#rView").hidden = false; window.scrollTo({ top: 0, behavior: "instant" });
   const m = mapState(D.post), f = STATES[m], mg = marginals(D.post);
   const held = FACETS.filter(x => mg[x] > 0.5);
   $("#rHead").textContent = held.length ? `You seem to reason with: ${held.map(x => FACET_TEXT[x].name).join(" + ")}` : "Your answers fit standard circuit physics.";

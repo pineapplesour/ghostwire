@@ -18,7 +18,8 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(f"{name}: {e}"))
         pg.on("console", lambda m: m.type == "error" and errors.append(f"{name} console: {m.text}"))
-        pg.goto(BASE + "#home"); pg.wait_for_function("document.getElementById('kAdaptive').textContent !== '-'"); pg.wait_for_timeout(1200)
+        pg.goto(BASE + "#home"); pg.add_style_tag(content=".top{position:static!important}")  # sticky header breaks full-page captures
+        pg.wait_for_function("document.getElementById('kAdaptive').textContent !== '-'"); pg.wait_for_timeout(1200)
         pg.screenshot(path=f"{OUT}/{name}-1-home.png", full_page=True)
         pg.click("#startBtn"); pg.wait_for_selector("#qOpts .opt")
         if name == "desktop": pg.click("#think summary")
