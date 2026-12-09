@@ -139,14 +139,14 @@
       <div id="curve" class="chart"></div>
     </div>
     <div class="card">
-      <div class="card-h"><h3>Robustness: 8 questions, six kinds of learner</h3><p class="sub">Bars show 95% intervals. "Inconsistent" learners switch to a neighbouring model on 20% of questions. "Use-up" rows change how much current the learner thinks a bulb uses, which the diagnosis does not know. The last two rows have learners who misreport their confidence, so the slip rate Ghostwire assumes (6% for Sure, 35% for Guessing) is wrong.</p></div>
+      <div class="card-h"><h3>Robustness: 8 questions, nine kinds of learner</h3><p class="sub">Bars show 95% intervals. "Inconsistent" learners switch to a neighbouring model on 20% of questions. "Use-up" rows change how much current the learner thinks a bulb uses, which the diagnosis does not know. The last two rows have learners who misreport their confidence, so the slip rate Ghostwire assumes (6% for Sure, 35% for Guessing) is wrong. "Skewed class" draws learners mostly from physics and single ideas, while Ghostwire still assumes all 32 are equally likely.</p></div>
       <div id="bars" class="chart"></div>
     </div>
     <div class="grid2">
       <div class="card"><div class="card-h"><h3>Is the confidence honest?</h3><p class="sub">Adaptive, 8 questions, 15% slips. When Ghostwire says it is X% sure, how often is it right?</p></div><div id="calib"></div></div>
       <div class="card"><div class="card-h"><h3>What a score can and cannot say</h3><p class="sub">Guessing the model from the 8-question quiz score alone (best possible guess per score).</p></div><div id="scoreOnly"></div></div>
     </div>
-    <div class="card"><div class="card-h"><h3>The app as shipped</h3><p class="sub">Stops after 5 questions once 90% sure (at most 8), then runs the fit check. Random responders answer every question at random.</p></div><div id="appSim"></div></div>
+    <div class="card"><div class="card-h"><h3>The app as shipped</h3><p class="sub">Stops after 5 questions once 90% sure (at most 8), then runs the fit check. Random responders answer every question at random. "Systematic, unmodelled" learners each follow their own fixed answer key unrelated to the five ideas. The last row holds one of the 32 models but answers a quarter of the circuits by some other idea; most of them are not flagged.</p></div><div id="appSim"></div></div>
     <div class="card prose" id="method"></div>
   </div>
 </section>

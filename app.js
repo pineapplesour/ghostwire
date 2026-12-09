@@ -336,7 +336,7 @@ const METHOD = r => `
 <li><b>Every model is runnable.</b> One solver walks the circuit tree and switches each idea on or off. With all ideas off it is ordinary circuit analysis (ideal battery, identical bulbs, brightness = I²R). The same solver draws the "ghost" circuits.</li>
 <li><b>Diagnosis.</b> A Bayesian posterior over the 32 models. An answer that matches a model's prediction has likelihood 1 - slip; any other answer shares the slip. Slip is 6%, 15% or 35% depending on whether the learner says Sure, Not sure or Guessing.</li>
 <li><b>Choosing questions.</b> From a bank of ${r.items} circuits, the next question is the one with the largest expected information gain about the model. ${r.nonDiscriminating.length} of the ${r.items} questions get the same answer from all 32 models and are never picked.</li>
-<li><b>Fit check.</b> If at least max(2, 30%) of the answers disagree with the closest model, Ghostwire says no model fits instead of forcing a label. In simulation this flags about 7% of in-model learners with 15% slips and about 83% of random responders.</li>
+<li><b>Fit check.</b> If at least max(2, 30%) of the answers disagree with the closest model, Ghostwire says no model fits instead of forcing a label. In simulation this flags 6% of in-model learners with 15% slips, 85% of random responders and 84% of consistent learners with an unrelated answer key, but only 16% of learners whose one unmodelled idea shows up on a quarter of the circuits.</li>
 <li><b>After diagnosis.</b> The learner predicts a new circuit where their model and physics disagree, then watches both run side by side, then tries two new circuits chosen to test the same idea.</li>
 </ul>
 <h3>What the numbers do and do not show</h3>
