@@ -183,7 +183,7 @@ function reveal(v) {
   const g = $("#cGhost"), r = $("#cReal"); g.innerHTML = ""; r.innerHTML = "";
   for (const [box, f, ghost] of [[g, D.ghost, true], [r, {}, false]]) {
     const holder = h("div", "qfig"); box.appendChild(holder);
-    figure(holder, it, f, { animate: true, ghost, stack: true }).forEach(c => track("diagnose", c));
+    figure(holder, it, f, { animate: true, ghost, stack: true, values: true }).forEach(c => track("diagnose", c));
     box.appendChild(h("div", "vs-sub", `Predicts: ${optionLabel(it, predict(it, f))}`));
   }
   const F = FACET_TEXT[D.focus || "USE"];
